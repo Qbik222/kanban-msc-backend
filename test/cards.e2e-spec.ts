@@ -715,6 +715,7 @@ describe('Cards E2E', () => {
         description: 'New description',
         assigneeId: myId,
         priority: 'high',
+        taskComplete: true,
         deadline: {
           startDate: '2026-04-01T09:00:00.000Z',
           endDate: '2026-04-02T09:00:00.000Z',
@@ -723,7 +724,7 @@ describe('Cards E2E', () => {
       .expect(200);
     const activityWs = await activityWsP;
     expect(activityWs.cardId).toBe(card.cardId);
-    expect(activityWs.items.length).toBeGreaterThanOrEqual(4);
+    expect(activityWs.items.length).toBeGreaterThanOrEqual(5);
 
     await request(app.getHttpServer())
       .patch(`/cards/${card.cardId}`)
@@ -744,6 +745,7 @@ describe('Cards E2E', () => {
         'assignee_changed',
         'deadline_changed',
         'priority_changed',
+        'task_complete_changed',
       ]),
     );
     expect(types).not.toContain('title_changed');
@@ -756,6 +758,10 @@ describe('Cards E2E', () => {
     const priority = activity.body.items.find((i: any) => i.type === 'priority_changed');
     expect(priority.priority.from).toBe('medium');
     expect(priority.priority.to).toBe('high');
+
+    const complete = activity.body.items.find((i: any) => i.type === 'task_complete_changed');
+    expect(complete.taskComplete.from).toBe(false);
+    expect(complete.taskComplete.to).toBe(true);
 
     const activityWs2P = waitForSocketEvent<any>(socket, 'card:activity');
     await request(app.getHttpServer())

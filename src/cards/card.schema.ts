@@ -5,7 +5,8 @@ export type CardActivityType =
   | 'deadline_changed'
   | 'assignee_changed'
   | 'description_changed'
-  | 'priority_changed';
+  | 'priority_changed'
+  | 'task_complete_changed';
 
 @Schema({
   timestamps: true,
@@ -83,7 +84,13 @@ export class Card extends Document {
       {
         type: {
           type: String,
-          enum: ['deadline_changed', 'assignee_changed', 'description_changed', 'priority_changed'],
+          enum: [
+            'deadline_changed',
+            'assignee_changed',
+            'description_changed',
+            'priority_changed',
+            'task_complete_changed',
+          ],
           required: true,
         },
         actorId: { type: Types.ObjectId, ref: 'User', required: true },
@@ -134,6 +141,14 @@ export class Card extends Document {
           _id: false,
           required: false,
         },
+        taskComplete: {
+          type: {
+            from: { type: Boolean, required: true },
+            to: { type: Boolean, required: true },
+          },
+          _id: false,
+          required: false,
+        },
       },
     ],
     default: [],
@@ -158,6 +173,10 @@ export class Card extends Document {
     priority?: {
       from: 'low' | 'medium' | 'high';
       to: 'low' | 'medium' | 'high';
+    };
+    taskComplete?: {
+      from: boolean;
+      to: boolean;
     };
   }>;
 

@@ -148,6 +148,13 @@ export class CardsService {
       };
     }
 
+    if (type === 'task_complete_changed' && entry?.taskComplete) {
+      base.taskComplete = {
+        from: Boolean(entry.taskComplete.from),
+        to: Boolean(entry.taskComplete.to),
+      };
+    }
+
     return base;
   }
 
@@ -240,6 +247,19 @@ export class CardsService {
           actorId: actorOid,
           createdAt: now,
           priority: { from, to },
+        });
+      }
+    }
+
+    if (dto.taskComplete !== undefined) {
+      const from = Boolean(existing.taskComplete);
+      const to = Boolean(dto.taskComplete);
+      if (from !== to) {
+        entries.push({
+          type: 'task_complete_changed',
+          actorId: actorOid,
+          createdAt: now,
+          taskComplete: { from, to },
         });
       }
     }
