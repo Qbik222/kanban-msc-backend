@@ -94,6 +94,10 @@ The `board:create` row reflects the permission bit used on **`POST /boards`** to
 - `PATCH /cards/:id/comments/:commentId` -> `comment:update:any` or `comment:update:own`
 - `DELETE /cards/:id/comments/:commentId` -> `comment:delete:any` or `comment:delete:own`
 
+### AI
+
+- `POST /ai/boards/:boardId/chat` -> `board:read` (mutations later via Action Engine + card/comment permissions)
+
 ### WebSocket
 
 - `joinBoard` -> `board:read`

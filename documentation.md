@@ -51,3 +51,5 @@ npx @asyncapi/cli generate fromTemplate asyncapi.yaml @asyncapi/html-template -o
 
 - Swagger UI: [http://localhost:3500/api](http://localhost:3500/api)
 - AsyncAPI spec: [`asyncapi.yaml`](./asyncapi.yaml)
+- AI architecture: [`LLM.documentation.md`](./LLM.documentation.md)
+- AI functionality (allowlist): [`LLM.functionality.md`](./LLM.functionality.md)
