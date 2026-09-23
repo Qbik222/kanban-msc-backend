@@ -27,3 +27,6 @@ yarn-error.log*
 # OS
 Thumbs.db
 .DS_Store
+
+# Uploads
+uploads
