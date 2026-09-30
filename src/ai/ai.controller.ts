@@ -21,13 +21,15 @@ export class AiController {
 
   @Post('boards/:boardId/chat')
   @ApiOperation({
-    summary: 'Chat with the board AI assistant (stub: context + pipeline, no LLM yet)',
+    summary: 'Chat with the board AI assistant (Gemini intents executed via CardsService + RBAC)',
   })
   @ApiBody({ type: AiChatRequestDto })
   @ApiResponse({ status: 200, description: 'Assistant reply', type: AiChatResponseDto })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   @ApiResponse({ status: 404, description: 'Board not found' })
+  @ApiResponse({ status: 502, description: 'LLM provider request failed' })
+  @ApiResponse({ status: 503, description: 'LLM is not configured' })
   @RequirePermissions('board:read')
   async chat(
     @Req() req: { user: { userId: string } },

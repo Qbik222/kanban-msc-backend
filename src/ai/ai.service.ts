@@ -42,6 +42,7 @@ export class AiService {
       intents: llm.intents,
       executedActions,
       context,
+      model: llm.model,
     });
 
     return {

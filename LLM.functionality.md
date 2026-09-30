@@ -1,9 +1,10 @@
 # AI Assistant Functionality (v1 draft)
 
 What the integrated assistant **may** and **must not** do on the kanban board.  
-Architecture: see [`LLM.documentation.md`](./LLM.documentation.md).
+Architecture (principles): [`LLM.documentation.md`](./LLM.documentation.md).  
+Implementation: [`LLM.Architecture.md`](./LLM.Architecture.md).
 
-Status: **draft / allowlist for Action Engine**. Not all items are implemented yet.
+Status: **Orchestrator live (Gemini + Zod)**. Action Engine executes allowlisted intents through `CardsService` after RBAC and a same-board check.
 
 ## Scope (v1)
 
@@ -60,18 +61,30 @@ Context is **truncated** (card/comment caps) to keep prompts bounded. No secrets
 4. Viewer: text answers only; mutation intents are rejected and audited.
 5. All chat turns and executed/rejected intents are audit-logged.
 
-## HTTP surface (skeleton)
+## HTTP surface
 
 - `POST /ai/boards/:boardId/chat` — JWT + `board:read`
 - Body: `{ message: string, focusedCardId?: string }`
-- Response (non-streaming for now): `{ reply, intents, executedActions, contextSummary, auditId }`
+- Response (non-streaming): `{ reply, intents, executedActions, contextSummary, auditId }`
+- `executedActions[].status` is `executed` or `rejected` (`entityId` is the card id when executed). A rejected intent does not fail the chat response.
 - Streaming (SSE) — planned after the JSON path is stable
+
+## LLM configuration
+
+Provider: **Google Gemini** via Vercel AI SDK + Zod structured output.
+
+```
+GOOGLE_GENERATIVE_AI_API_KEY=   # required (Google AI Studio)
+LLM_MODEL=gemini-2.0-flash      # optional
+```
+
+Do not commit the key. Missing key → HTTP 503. Upstream / parse failure → HTTP 502.
 
 ## Implementation roadmap
 
 1. ✅ Module skeleton + context stub path  
-2. ⬜ Real LLM Orchestrator (AI SDK + Zod)  
-3. ⬜ Action Engine wired to CardsService  
+2. ✅ Real LLM Orchestrator (AI SDK + Zod + Gemini)  
+3. ✅ Action Engine wired to CardsService  
 4. ⬜ SSE streaming + Angular chat widget  
 5. ⬜ Persistent `AiAuditLog` collection  
 6. ⬜ Optional RAG (v1.1)

@@ -10,6 +10,7 @@ export interface AiAuditRecordInput {
   intents: AiIntent[];
   executedActions: ActionExecutionResult[];
   context: BoardContextSnapshot;
+  model?: string;
 }
 
 /**
@@ -30,6 +31,7 @@ export class AiAuditService {
         boardId: input.boardId,
         messageLength: input.message.length,
         intentCount: input.intents.length,
+        model: input.model,
         executedActions: input.executedActions,
         contextSummary: input.context.totals,
       }),

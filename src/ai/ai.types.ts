@@ -43,10 +43,12 @@ export interface BoardContextSnapshot {
 export interface LlmOrchestratorResult {
   reply: string;
   intents: AiIntent[];
+  model: string;
 }
 
 export interface ActionExecutionResult {
   type: string;
   status: 'executed' | 'rejected' | 'skipped';
   reason?: string;
+  entityId?: string;
 }

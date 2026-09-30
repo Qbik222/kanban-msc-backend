@@ -35,17 +35,22 @@ export class AiExecutedActionDto {
   @ApiProperty({ example: 'create_card' })
   type!: string;
 
-  @ApiProperty({ example: 'skipped', enum: ['executed', 'rejected', 'skipped'] })
+  @ApiProperty({ example: 'executed', enum: ['executed', 'rejected', 'skipped'] })
   status!: 'executed' | 'rejected' | 'skipped';
 
-  @ApiPropertyOptional({ example: 'Action Engine stub: mutations not wired yet' })
+  @ApiPropertyOptional({ example: 'Missing permission card:create' })
   reason?: string;
+
+  @ApiPropertyOptional({
+    example: '65f0b3c3f2b7f6a1e9b1a012',
+    description: 'Card id created or updated by this action',
+  })
+  entityId?: string;
 }
 
 export class AiChatResponseDto {
   @ApiProperty({
-    example:
-      'AI stub: received your message. Board context loaded (12 cards). LLM and actions are not wired yet.',
+    example: 'There are 2 overdue cards in In Progress. I can move one if you want.',
   })
   reply!: string;
 

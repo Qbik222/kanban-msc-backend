@@ -96,7 +96,7 @@ The `board:create` row reflects the permission bit used on **`POST /boards`** to
 
 ### AI
 
-- `POST /ai/boards/:boardId/chat` -> `board:read` (mutations later via Action Engine + card/comment permissions)
+- `POST /ai/boards/:boardId/chat` -> `board:read` (mutations go through Action Engine: `card:create`, `card:update`, `card:move`, `comment:create`)
 
 ### WebSocket
 
