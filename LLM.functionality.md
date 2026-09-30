@@ -86,5 +86,5 @@ Do not commit the key. Missing key → HTTP 503. Upstream / parse failure → HT
 2. ✅ Real LLM Orchestrator (AI SDK + Zod + Gemini)  
 3. ✅ Action Engine wired to CardsService  
 4. ✅ SSE streaming + Angular client contract (`docs/frontend.md`)  
-5. ⬜ Persistent `AiAuditLog` collection  
+5. ✅ Persistent `AiAuditLog` collection (`ai_audit_logs`)  
 6. ⬜ Optional RAG (v1.1)

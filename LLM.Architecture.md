@@ -37,7 +37,7 @@ HTTP contract:
 | Context Aggregator | `ContextAggregatorService` | Live board snapshot via `BoardsService` (capped cards/comments, no RAG) |
 | LLM Orchestrator | `LlmOrchestratorService` | Prompts, Gemini call, Zod parse |
 | Action Engine | `ActionEngineService` | Allowlist, Zod re-parse, same-board scope, RBAC, then `CardsService` |
-| Audit | `AiAuditService` | Structured log + `auditId` (no Mongo collection yet) |
+| Audit | `AiAuditService` | Writes `ai_audit_logs` (`auditId` = document `_id`) |
 
 Controller: [`src/ai/ai.controller.ts`](src/ai/ai.controller.ts)  
 Facade: [`src/ai/ai.service.ts`](src/ai/ai.service.ts)
@@ -93,7 +93,7 @@ The model never sees other users’ credentials and has no direct database acces
 | JSON chat and SSE `POST .../chat/stream` | Angular widget in the SPA repo |
 | Gemini + Zod intents | Optional provider swap via env / adapter |
 | Allowlisted intents execute via `CardsService` | Optional confirm step before mutations |
-| In-process audit log | `AiAuditLog` collection |
+| `ai_audit_logs` collection | Optional board history endpoint |
 | Live board snapshot only | Optional RAG |
 
 ## Related docs
