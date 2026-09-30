@@ -2,28 +2,39 @@ import { Injectable } from '@nestjs/common';
 import { BoardsService } from '../boards/boards.service';
 import { BoardDetailsResponseDto } from '../boards/dto/board-details-response.dto';
 import { CardResponseDto } from '../boards/dto/card-response.dto';
+import { UsersService } from '../users/users.service';
 import { BoardContextCard, BoardContextSnapshot } from './ai.types';
+import { selectCardIdsForContext } from './card-retriever';
 
-const MAX_CARDS = 50;
 const MAX_DESCRIPTION_CHARS = 280;
 const MAX_COMMENTS_PER_CARD = 3;
 const MAX_COMMENT_CHARS = 160;
 
 @Injectable()
 export class ContextAggregatorService {
-  constructor(private readonly boardsService: BoardsService) {}
+  constructor(
+    private readonly boardsService: BoardsService,
+    private readonly usersService: UsersService,
+  ) {}
 
   async aggregate(
     boardId: string,
     userId: string,
+    message: string,
     focusedCardId?: string,
   ): Promise<BoardContextSnapshot> {
-    const board = await this.boardsService.findOne(boardId, userId);
-    return this.toSnapshot(board, focusedCardId);
+    const [board, user] = await Promise.all([
+      this.boardsService.findOne(boardId, userId),
+      this.usersService.findById(userId),
+    ]);
+    return this.toSnapshot(board, userId, user.name, message, focusedCardId);
   }
 
   private toSnapshot(
     board: BoardDetailsResponseDto,
+    userId: string,
+    userName: string,
+    message: string,
     focusedCardId?: string,
   ): BoardContextSnapshot {
     const columns = (board.columns ?? []).map((column) => ({
@@ -40,7 +51,21 @@ export class ContextAggregatorService {
     }
 
     const totalCardCount = flatCards.length;
-    const prioritized = this.prioritizeCards(flatCards, focusedCardId).slice(0, MAX_CARDS);
+    const selected = selectCardIdsForContext(
+      flatCards.map(({ card, columnTitle }) => ({
+        id: card.id,
+        title: card.title,
+        columnTitle,
+        description: card.description ?? '',
+        commentTexts: (card.comments ?? []).map((comment) => comment.text ?? ''),
+      })),
+      message,
+      focusedCardId,
+    );
+    const byId = new Map(flatCards.map((item) => [item.card.id, item]));
+    const prioritized = selected.ids
+      .map((id) => byId.get(id))
+      .filter((item): item is { card: CardResponseDto; columnTitle: string } => !!item);
 
     const cards: BoardContextCard[] = prioritized.map(({ card, columnTitle }) =>
       this.mapCard(card, columnTitle),
@@ -49,6 +74,10 @@ export class ContextAggregatorService {
     return {
       boardId: board.id,
       boardTitle: board.title,
+      currentUser: {
+        id: userId,
+        name: userName,
+      },
       columns,
       cards,
       focusedCardId,
@@ -56,19 +85,9 @@ export class ContextAggregatorService {
         columnCount: columns.length,
         cardCount: totalCardCount,
         includedCardCount: cards.length,
+        retrievalMode: selected.mode,
       },
     };
-  }
-
-  private prioritizeCards(
-    flatCards: Array<{ card: CardResponseDto; columnTitle: string }>,
-    focusedCardId?: string,
-  ): Array<{ card: CardResponseDto; columnTitle: string }> {
-    if (!focusedCardId) return flatCards;
-
-    const focused = flatCards.filter((item) => item.card.id === focusedCardId);
-    const rest = flatCards.filter((item) => item.card.id !== focusedCardId);
-    return [...focused, ...rest];
   }
 
   private mapCard(card: CardResponseDto, columnTitle: string): BoardContextCard {

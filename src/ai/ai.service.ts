@@ -31,6 +31,7 @@ export class AiService {
     const context = await this.contextAggregator.aggregate(
       boardId,
       userId,
+      input.message,
       input.focusedCardId,
     );
     const llm = await this.orchestrator.run(input.message, context);
@@ -46,6 +47,7 @@ export class AiService {
     const context = await this.contextAggregator.aggregate(
       boardId,
       userId,
+      input.message,
       input.focusedCardId,
     );
 
@@ -83,18 +85,22 @@ export class AiService {
       executedActions,
       context,
       model: llm.model,
+      provider: llm.provider,
     });
 
     return {
       reply: llm.reply,
       intents: llm.intents,
       executedActions,
+      provider: llm.provider,
+      model: llm.model,
       contextSummary: {
         boardId: context.boardId,
         boardTitle: context.boardTitle,
         columnCount: context.totals.columnCount,
         cardCount: context.totals.cardCount,
         includedCardCount: context.totals.includedCardCount,
+        retrievalMode: context.totals.retrievalMode,
         focusedCardId: context.focusedCardId,
       },
       auditId,

@@ -40,6 +40,9 @@ export class AiAuditContextSummary {
   @Prop({ required: true })
   includedCardCount!: number;
 
+  @Prop({ required: true, enum: ['full', 'ranked', 'fallback'] })
+  retrievalMode!: 'full' | 'ranked' | 'fallback';
+
   @Prop()
   focusedCardId?: string;
 }
@@ -66,6 +69,9 @@ export class AiAuditLog {
 
   @Prop()
   model?: string;
+
+  @Prop({ enum: ['gemini', 'groq'] })
+  provider?: 'gemini' | 'groq';
 
   @Prop({ type: [AiAuditIntentSchema], default: [] })
   intents!: AiAuditIntent[];

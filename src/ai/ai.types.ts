@@ -30,6 +30,10 @@ export interface BoardContextCard {
 export interface BoardContextSnapshot {
   boardId: string;
   boardTitle: string;
+  currentUser: {
+    id: string;
+    name: string;
+  };
   columns: Array<{ id: string; title: string; order: number }>;
   cards: BoardContextCard[];
   focusedCardId?: string;
@@ -37,13 +41,17 @@ export interface BoardContextSnapshot {
     columnCount: number;
     cardCount: number;
     includedCardCount: number;
+    retrievalMode: 'full' | 'ranked' | 'fallback';
   };
 }
+
+export type LlmProviderName = 'gemini' | 'groq';
 
 export interface LlmOrchestratorResult {
   reply: string;
   intents: AiIntent[];
   model: string;
+  provider: LlmProviderName;
 }
 
 export interface ActionExecutionResult {

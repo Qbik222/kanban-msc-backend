@@ -16,6 +16,13 @@ export class AiContextSummaryDto {
   @ApiProperty({ example: 12, description: 'Cards included in the LLM context after truncation' })
   includedCardCount!: number;
 
+  @ApiProperty({
+    example: 'full',
+    enum: ['full', 'ranked', 'fallback'],
+    description: 'full: every card fit; ranked: lexical top matches; fallback: no token hit, first cards',
+  })
+  retrievalMode!: 'full' | 'ranked' | 'fallback';
+
   @ApiPropertyOptional({ example: '65f0b3c3f2b7f6a1e9b1a012' })
   focusedCardId?: string;
 }
@@ -59,6 +66,19 @@ export class AiChatResponseDto {
 
   @ApiProperty({ type: [AiExecutedActionDto] })
   executedActions!: AiExecutedActionDto[];
+
+  @ApiProperty({
+    example: 'gemini',
+    enum: ['gemini', 'groq'],
+    description: 'Which LLM provider produced the reply (after optional failover)',
+  })
+  provider!: 'gemini' | 'groq';
+
+  @ApiProperty({
+    example: 'gemini-3.8-flash',
+    description: 'Model id used by the selected provider',
+  })
+  model!: string;
 
   @ApiProperty({ type: AiContextSummaryDto })
   contextSummary!: AiContextSummaryDto;

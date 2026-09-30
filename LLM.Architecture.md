@@ -6,7 +6,7 @@ Allowlist of what the assistant may do: [`LLM.functionality.md`](./LLM.functiona
 
 The assistant is **not** a browser → model call. The path is:
 
-**Angular → NestJS BFF (`AiModule`) → Gemini API**
+**Angular → NestJS BFF (`AiModule`) → Provider Gateway → Gemini and/or Groq**
 
 API keys and permission checks stay on the server. The client only sends a chat message and renders the JSON reply.
 
@@ -18,7 +18,9 @@ POST /ai/boards/:boardId/chat/stream   SSE (reply.delta, then done)
   JWT + BoardPermissionGuard (board:read)
     → AiInputService
     → ContextAggregatorService
-    → LlmOrchestratorService  →  Gemini (generateObject or streamText + Output.object)
+    → LlmOrchestratorService
+         → LlmGatewayService (primary → failover backup)
+              → GeminiProvider (@ai-sdk/google) and/or GroqProvider (@ai-sdk/groq)
     → ActionEngineService     (CardsService + RBAC + same-board check)
     → AiAuditService
 ```
@@ -26,7 +28,7 @@ POST /ai/boards/:boardId/chat/stream   SSE (reply.delta, then done)
 HTTP contract:
 
 - Body: `{ message: string, focusedCardId?: string }`
-- JSON response: `{ reply, intents, executedActions, contextSummary, auditId }`
+- JSON response: `{ reply, intents, executedActions, provider, model, contextSummary, auditId }`
 - SSE events: `reply.delta` `{ text }`, then `done` with the same JSON shape. `error` `{ message }` if the stream fails after headers are sent.
 
 ## Module chain → classes
@@ -34,22 +36,30 @@ HTTP contract:
 | Architecture step | Nest class | Responsibility |
 | --- | --- | --- |
 | Input | `AiInputService` | Trim / reject empty messages (DTO also uses class-validator) |
-| Context Aggregator | `ContextAggregatorService` | Live board snapshot via `BoardsService` (capped cards/comments, no RAG) |
-| LLM Orchestrator | `LlmOrchestratorService` | Prompts, Gemini call, Zod parse |
+| Context Aggregator | `ContextAggregatorService` | Live board via `BoardsService`; lexical card ranking when the board exceeds 50 cards |
+| LLM Orchestrator | `LlmOrchestratorService` | Prompts, delegates to gateway, maps result |
+| Provider Gateway | `LlmGatewayService` | Env primary/backup order; catch retryable errors; silent failover |
+| Gemini strategy | `GeminiProvider` | Google models + intra-provider model chain |
+| Groq strategy | `GroqProvider` | GroqCloud Llama model |
 | Action Engine | `ActionEngineService` | Allowlist, Zod re-parse, same-board scope, RBAC, then `CardsService` |
-| Audit | `AiAuditService` | Writes `ai_audit_logs` (`auditId` = document `_id`) |
+| Audit | `AiAuditService` | Writes `ai_audit_logs` (`auditId` = document `_id`; stores `provider` + `model`) |
 
 Controller: [`src/ai/ai.controller.ts`](src/ai/ai.controller.ts)  
 Facade: [`src/ai/ai.service.ts`](src/ai/ai.service.ts)
 
-## Orchestrator internals
+## Provider Gateway (Strategy + Failover)
 
-[`src/ai/llm-orchestrator.service.ts`](src/ai/llm-orchestrator.service.ts) is the only place that talks to an external model.
+Providers live under [`src/ai/providers/`](src/ai/providers/):
 
-- **SDK:** Vercel AI SDK (`generateObject` for JSON, `streamText` + `Output.object` for SSE)
-- **Provider:** Google Gemini via `@ai-sdk/google`
-- **Schema:** [`src/ai/llm.schema.ts`](src/ai/llm.schema.ts) — `{ reply, intents[] }` with a `discriminatedUnion` on intent `type` (max 3)
-- **Prompts:** [`src/ai/llm-prompt.ts`](src/ai/llm-prompt.ts) — system rules + user message + compact context JSON
+- `LlmProvider` interface — `generate` / `stream` with shared Zod schema
+- `LlmProviderError` — maps SDK failures; `retryable` for failover
+- `LlmGatewayService` — tries primary, on retryable failure logs `llm_provider_failover` and calls backup with the same prompts
+- Groq uses `llmOutputSchemaStrict` (nullable optionals for Groq’s strict JSON Schema), then `normalizeLlmOutput` → soft `llmOutputSchema`
+
+**Retryable for cross-provider failover:** HTTP `403`, `404`, `429`, `503`; status names `NOT_FOUND`, `PERMISSION_DENIED`, `RESOURCE_EXHAUSTED`, `UNAVAILABLE`, `TOO_MANY_REQUESTS`; network/timeouts.  
+SSE failover runs **only before the first reply delta** is yielded (no mid-stream provider switch).
+
+Inside Gemini, models still chain: `LLM_MODEL` → `gemini-3.8-flash` → `gemini-2.5-flash` → `gemini-2.5-flash-lite` before escalating to the backup provider.
 
 ```mermaid
 flowchart LR
@@ -57,12 +67,15 @@ flowchart LR
   input[AiInputService]
   ctx[ContextAggregatorService]
   orch[LlmOrchestratorService]
-  gemini[Gemini_API]
+  gateway[LlmGatewayService]
+  gemini[GeminiProvider]
+  groq[GroqProvider]
   action[ActionEngineService]
   audit[AiAuditService]
-  chat --> input --> ctx --> orch
-  orch --> gemini
-  gemini --> orch
+  chat --> input --> ctx --> orch --> gateway
+  gateway -->|primary| gemini
+  gateway -->|failover| groq
+  gateway --> orch
   orch --> action --> audit
 ```
 
@@ -70,16 +83,28 @@ flowchart LR
 
 | Variable | Required | Default |
 | --- | --- | --- |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | yes | — |
-| `LLM_MODEL` | no | `gemini-2.0-flash` |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | if Gemini in chain | — |
+| `GROQ_API_KEY` | if Groq in chain | — |
+| `LLM_PRIMARY_PROVIDER` | no | `gemini` |
+| `LLM_FALLBACK_PROVIDER` | no | `groq` (or the other provider when primary is `groq`) |
+| `LLM_MODEL` | no | preferred Gemini model first; else `gemini-3.8-flash` |
+| `GROQ_LLM_MODEL` | no | `llama-3.1-8b-instant` |
 
-Missing key → HTTP `503` (`LLM is not configured`).  
-Provider / parse failures → HTTP `502` (`LLM provider request failed`).  
-Raw Gemini errors and the API key are never returned or logged.
+At least one configured provider in the resolved chain is required.  
+Missing all keys → HTTP `503` (`LLM is not configured`).  
+Both providers fail → HTTP `502` (`LLM provider request failed`).  
+Raw provider errors and API keys are never returned or logged in full.
+
+Swap roles without code changes, e.g. free-tier Groq first:
+
+```
+LLM_PRIMARY_PROVIDER=groq
+LLM_FALLBACK_PROVIDER=gemini
+```
 
 ## What stays on the server
 
-- Gemini API key
+- Provider API keys
 - Prompt assembly and structured-output validation
 - RBAC: `JwtAuthGuard` + `BoardPermissionGuard` + `board:read` on the chat route
 - Mutations: Action Engine calls `CardsService` only after `hasPermission` and a same-board check — never raw model JSON against MongoDB
@@ -91,10 +116,10 @@ The model never sees other users’ credentials and has no direct database acces
 | Now | Later |
 | --- | --- |
 | JSON chat and SSE `POST .../chat/stream` | Angular widget in the SPA repo |
-| Gemini + Zod intents | Optional provider swap via env / adapter |
+| Gemini + Groq via env primary/backup | Additional providers behind the same interface |
 | Allowlisted intents execute via `CardsService` | Optional confirm step before mutations |
 | `ai_audit_logs` collection | Optional board history endpoint |
-| Live board snapshot only | Optional RAG |
+| Lexical retrieval above 50 cards | Embeddings / vector search |
 
 ## Related docs
 

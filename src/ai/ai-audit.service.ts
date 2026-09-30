@@ -13,6 +13,7 @@ export interface AiAuditRecordInput {
   executedActions: ActionExecutionResult[];
   context: BoardContextSnapshot;
   model?: string;
+  provider?: 'gemini' | 'groq';
 }
 
 @Injectable()
@@ -29,6 +30,7 @@ export class AiAuditService {
       columnCount: input.context.totals.columnCount,
       cardCount: input.context.totals.cardCount,
       includedCardCount: input.context.totals.includedCardCount,
+      retrievalMode: input.context.totals.retrievalMode,
       focusedCardId: input.context.focusedCardId,
     };
 
@@ -39,6 +41,7 @@ export class AiAuditService {
         message: input.message,
         reply: input.reply,
         model: input.model,
+        provider: input.provider,
         intents: input.intents,
         executedActions: input.executedActions,
         contextSummary,
@@ -54,6 +57,7 @@ export class AiAuditService {
           messageLength: input.message.length,
           intentCount: input.intents.length,
           model: input.model,
+          provider: input.provider,
           actionStatuses: input.executedActions.map((action) => ({
             type: action.type,
             status: action.status,
