@@ -66,8 +66,8 @@ Context is **truncated** (card/comment caps) to keep prompts bounded. No secrets
 - `POST /ai/boards/:boardId/chat` — JWT + `board:read`
 - Body: `{ message: string, focusedCardId?: string }`
 - Response (non-streaming): `{ reply, intents, executedActions, contextSummary, auditId }`
+- `POST /ai/boards/:boardId/chat/stream` — same auth and body; `text/event-stream` with `reply.delta`, then `done` (same JSON shape). Use `fetch`, not `EventSource` (Bearer token).
 - `executedActions[].status` is `executed` or `rejected` (`entityId` is the card id when executed). A rejected intent does not fail the chat response.
-- Streaming (SSE) — planned after the JSON path is stable
 
 ## LLM configuration
 
@@ -85,6 +85,6 @@ Do not commit the key. Missing key → HTTP 503. Upstream / parse failure → HT
 1. ✅ Module skeleton + context stub path  
 2. ✅ Real LLM Orchestrator (AI SDK + Zod + Gemini)  
 3. ✅ Action Engine wired to CardsService  
-4. ⬜ SSE streaming + Angular chat widget  
+4. ✅ SSE streaming + Angular client contract (`docs/frontend.md`)  
 5. ⬜ Persistent `AiAuditLog` collection  
 6. ⬜ Optional RAG (v1.1)

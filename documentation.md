@@ -11,7 +11,7 @@ This backend uses two documentation sources:
 - Covers: REST endpoints, request DTOs, response DTOs, auth requirements.
 - **Auth**: `POST /auth/register`, `POST /auth/login` повертають `accessToken` + `csrfToken` і встановлюють HttpOnly **refresh** cookie. `POST /auth/refresh` та `POST /auth/logout` потребують cookie та заголовка `X-CSRF-Token` (деталі — [docs/frontend.md](./docs/frontend.md)). Для перевірки cookie в Postman увімкніть збереження cookies.
 - Use it when you need to test endpoints like `POST /boards`, `PATCH /boards/:id`, `DELETE /boards/:id`, `POST /columns`, `PATCH /columns/reorder`, `PATCH /columns/:id`, `DELETE /columns/:id`, `POST /cards`, `PATCH /cards/:id`, `PATCH /cards/:id/move`, `POST /cards/:id/comments`, `DELETE /cards/:id/comments/:commentId`.
-- AI chat: `POST /ai/boards/:boardId/chat` calls **Google Gemini** on the server (structured intents via Zod). Allowlisted intents are executed through `CardsService` after RBAC and a same-board check. Requires `GOOGLE_GENERATIVE_AI_API_KEY` (optional `LLM_MODEL`, default `gemini-2.0-flash`).
+- AI chat: `POST /ai/boards/:boardId/chat` returns one JSON object. `POST /ai/boards/:boardId/chat/stream` is SSE (`reply.delta`, then `done`). Both call **Google Gemini** on the server; allowlisted intents run through `CardsService` after RBAC. Angular contract: [docs/frontend.md](./docs/frontend.md). Requires `GOOGLE_GENERATIVE_AI_API_KEY` (optional `LLM_MODEL`, default `gemini-2.0-flash`).
 
 ## 2) AsyncAPI (WebSocket / Socket.IO)
 

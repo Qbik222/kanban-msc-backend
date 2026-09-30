@@ -6,6 +6,11 @@ import { ContextAggregatorService } from './context-aggregator.service';
 import { AiChatRequestDto } from './dto/chat-request.dto';
 import { AiChatResponseDto } from './dto/chat-response.dto';
 import { LlmOrchestratorService } from './llm-orchestrator.service';
+import { BoardContextSnapshot, LlmOrchestratorResult } from './ai.types';
+
+export type AiChatStreamEvent =
+  | { type: 'delta'; text: string }
+  | { type: 'done'; payload: AiChatResponseDto };
 
 @Injectable()
 export class AiService {
@@ -29,6 +34,41 @@ export class AiService {
       input.focusedCardId,
     );
     const llm = await this.orchestrator.run(input.message, context);
+    return this.finishChat(boardId, userId, input.message, context, llm);
+  }
+
+  async *chatStream(
+    boardId: string,
+    userId: string,
+    dto: AiChatRequestDto,
+  ): AsyncGenerator<AiChatStreamEvent> {
+    const input = this.inputService.normalize(dto);
+    const context = await this.contextAggregator.aggregate(
+      boardId,
+      userId,
+      input.focusedCardId,
+    );
+
+    const stream = this.orchestrator.stream(input.message, context);
+    let step = await stream.next();
+    while (!step.done) {
+      yield { type: 'delta', text: step.value };
+      step = await stream.next();
+    }
+
+    yield {
+      type: 'done',
+      payload: await this.finishChat(boardId, userId, input.message, context, step.value),
+    };
+  }
+
+  private async finishChat(
+    boardId: string,
+    userId: string,
+    message: string,
+    context: BoardContextSnapshot,
+    llm: LlmOrchestratorResult,
+  ): Promise<AiChatResponseDto> {
     const executedActions = await this.actionEngine.execute(
       llm.intents,
       userId,
@@ -37,7 +77,7 @@ export class AiService {
     const auditId = await this.auditService.record({
       userId,
       boardId,
-      message: input.message,
+      message,
       reply: llm.reply,
       intents: llm.intents,
       executedActions,

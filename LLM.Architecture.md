@@ -13,11 +13,12 @@ API keys and permission checks stay on the server. The client only sends a chat 
 ## Request path
 
 ```
-POST /ai/boards/:boardId/chat
+POST /ai/boards/:boardId/chat          JSON
+POST /ai/boards/:boardId/chat/stream   SSE (reply.delta, then done)
   JWT + BoardPermissionGuard (board:read)
     → AiInputService
     → ContextAggregatorService
-    → LlmOrchestratorService  →  Gemini (AI SDK generateObject + Zod)
+    → LlmOrchestratorService  →  Gemini (generateObject or streamText + Output.object)
     → ActionEngineService     (CardsService + RBAC + same-board check)
     → AiAuditService
 ```
@@ -25,7 +26,8 @@ POST /ai/boards/:boardId/chat
 HTTP contract:
 
 - Body: `{ message: string, focusedCardId?: string }`
-- Response: `{ reply, intents, executedActions, contextSummary, auditId }`
+- JSON response: `{ reply, intents, executedActions, contextSummary, auditId }`
+- SSE events: `reply.delta` `{ text }`, then `done` with the same JSON shape. `error` `{ message }` if the stream fails after headers are sent.
 
 ## Module chain → classes
 
@@ -44,7 +46,7 @@ Facade: [`src/ai/ai.service.ts`](src/ai/ai.service.ts)
 
 [`src/ai/llm-orchestrator.service.ts`](src/ai/llm-orchestrator.service.ts) is the only place that talks to an external model.
 
-- **SDK:** Vercel AI SDK (`generateObject`)
+- **SDK:** Vercel AI SDK (`generateObject` for JSON, `streamText` + `Output.object` for SSE)
 - **Provider:** Google Gemini via `@ai-sdk/google`
 - **Schema:** [`src/ai/llm.schema.ts`](src/ai/llm.schema.ts) — `{ reply, intents[] }` with a `discriminatedUnion` on intent `type` (max 3)
 - **Prompts:** [`src/ai/llm-prompt.ts`](src/ai/llm-prompt.ts) — system rules + user message + compact context JSON
@@ -88,7 +90,7 @@ The model never sees other users’ credentials and has no direct database acces
 
 | Now | Later |
 | --- | --- |
-| Single JSON response | SSE streaming |
+| JSON chat and SSE `POST .../chat/stream` | Angular widget in the SPA repo |
 | Gemini + Zod intents | Optional provider swap via env / adapter |
 | Allowlisted intents execute via `CardsService` | Optional confirm step before mutations |
 | In-process audit log | `AiAuditLog` collection |
