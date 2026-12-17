@@ -28,11 +28,13 @@ Access requires `board:read`. Mutations run only through Action Engine + existin
 | Intent | Required permission | Notes |
 | --- | --- | --- |
 | *(none — text reply only)* | `board:read` | Default for Q&A |
-| `create_card` | `card:create` | Needs `columnId`, `title` |
+| `create_card` | `card:create` | Needs `columnId`, `title`; optional `description`, `priority`, `assigneeId`, `startDate`/`endDate` (deadline on create) |
 | `update_card` | `card:update` | Needs `cardId` + patch fields |
 | `move_card` | `card:move` | Needs `cardId`, `targetColumnId` |
 | `set_deadline` | `card:update` | Needs `cardId`, deadline range |
 | `add_comment` | `comment:create` | Needs `cardId`, `text` |
+
+At most **5** intents per chat turn. When the user asks the assistant to invent / decide / generate / just test, the model should invent reasonable card content and emit intents instead of endless clarification.
 
 ## Explicitly out of scope (v1)
 

@@ -54,7 +54,7 @@ Providers live under [`src/ai/providers/`](src/ai/providers/):
 - `LlmProvider` interface — `generate` / `stream` with shared Zod schema
 - `LlmProviderError` — maps SDK failures; `retryable` for failover
 - `LlmGatewayService` — tries primary, on retryable failure logs `llm_provider_failover` and calls backup with the same prompts
-- Groq uses `llmOutputSchemaStrict` (nullable optionals for Groq’s strict JSON Schema), then `normalizeLlmOutput` → soft `llmOutputSchema`
+- Groq uses a flat wire schema (`llmOutputSchemaStrict`, no `oneOf`) then `normalizeLlmOutput` (coerce bare intent arrays, strip nulls) → soft `llmOutputSchema`. Structured-output schema mismatch is retryable for provider failover.
 
 **Retryable for cross-provider failover:** HTTP `403`, `404`, `429`, `503`; status names `NOT_FOUND`, `PERMISSION_DENIED`, `RESOURCE_EXHAUSTED`, `UNAVAILABLE`, `TOO_MANY_REQUESTS`; network/timeouts.  
 SSE failover runs **only before the first reply delta** is yielded (no mid-stream provider switch).

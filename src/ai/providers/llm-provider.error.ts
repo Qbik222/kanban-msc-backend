@@ -48,10 +48,14 @@ export function mapProviderError(
         ? ((error as { message: string }).message)
         : 'LLM provider request failed';
 
+  const errorName = error instanceof Error ? error.name : '';
+
   const retryable =
     (statusCode !== undefined && RETRYABLE_STATUS_CODES.has(statusCode)) ||
     (statusName !== undefined && RETRYABLE_STATUS_NAMES.has(statusName)) ||
     isNetworkOrTimeout(message) ||
+    isSchemaMismatch(message) ||
+    errorName === 'ZodError' ||
     /no longer available/i.test(message) ||
     /model.+not found/i.test(message) ||
     /models\/.+ is not found/i.test(message);
@@ -102,5 +106,19 @@ function isNetworkOrTimeout(message: string): boolean {
     /fetch failed/i.test(message) ||
     /network/i.test(message) ||
     /socket hang up/i.test(message)
+  );
+}
+
+function isSchemaMismatch(message: string): boolean {
+  return (
+    /does not match the expected schema/i.test(message) ||
+    /expected object, but got array/i.test(message) ||
+    /failed_generation/i.test(message) ||
+    /AI_StreamProviderError/i.test(message) ||
+    /Generated JSON does not match/i.test(message) ||
+    /invalid JSON schema/i.test(message) ||
+    /unsupported_propertyNames/i.test(message) ||
+    /unsupported_keyword/i.test(message) ||
+    /propertyNames is not supported/i.test(message)
   );
 }

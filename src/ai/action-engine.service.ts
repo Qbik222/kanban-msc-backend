@@ -114,12 +114,16 @@ export class ActionEngineService {
     userId: string,
   ): Promise<string> {
     if (type === 'create_card') {
+      const hasDeadline =
+        payload.startDate !== undefined || payload.endDate !== undefined;
       const card = await this.cardsService.create(
         {
           columnId: String(payload.columnId),
           title: String(payload.title),
           description: optionalString(payload.description),
           priority: optionalPriority(payload.priority),
+          assigneeId: optionalString(payload.assigneeId),
+          deadline: hasDeadline ? parseDeadline(payload) : undefined,
         },
         userId,
       );
